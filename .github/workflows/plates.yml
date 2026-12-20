@@ -1,0 +1,27 @@
+name: Reusable garden background
+on:
+  workflow_dispatch:
+  push:
+    paths: ['plates.cpp','.github/workflows/plates.yml']
+permissions:
+  contents: read
+jobs:
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y ffmpeg
+          g++ -Ofast plates.cpp -o plates
+          ./plates | ffmpeg -loglevel error -f rawvideo -s 1280x720 -pix_fmt rgb24 -r 24 -i - -c:v libx264 -preset veryfast -crf 12 -pix_fmt yuv420p garden.mp4
+          test "$(ffprobe -v error -show_entries stream=nb_frames -of csv=p=0 garden.mp4)" = 1152
+          sha256sum garden.mp4 > checksum.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: garden-background
+          path: |
+            garden.mp4
+            checksum.txt
+          retention-days: 7
